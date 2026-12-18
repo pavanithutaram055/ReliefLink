@@ -1,5 +1,10 @@
 package com.sample.backend.repository;
 
-public interface SeverityAssessmentRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+import com.sample.backend.models.SeverityAssessment;
 
+@Repository
+public interface SeverityAssessmentRepository
+        extends JpaRepository<SeverityAssessment, Long> {
 }

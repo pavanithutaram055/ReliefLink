@@ -1,5 +1,10 @@
 package com.sample.backend.repository;
 
-public interface ResourceOfferRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+import com.sample.backend.models.ResourceOffer;
 
+@Repository
+public interface ResourceOfferRepository
+        extends JpaRepository<ResourceOffer, Long> {
 }

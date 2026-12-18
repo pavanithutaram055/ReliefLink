@@ -1,5 +1,10 @@
 package com.sample.backend.repository;
 
-public interface ReportMatchRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+import com.sample.backend.models.ReportMatch;
 
+@Repository
+public interface ReportMatchRepository
+        extends JpaRepository<ReportMatch, Long> {
 }
