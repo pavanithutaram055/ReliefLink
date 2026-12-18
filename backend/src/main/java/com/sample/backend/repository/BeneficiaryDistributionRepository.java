@@ -1,5 +1,5 @@
-/khpackage com.sample.backend.repository;
+package com.sample.backend.repository;
 
 public interface BeneficiaryDistributionRepository {
-
+	
 }
