@@ -1,11 +1,5 @@
 import httpClient from '../api/httpClient'
 
-/**
- * Resources, Aid Needs, NGO Resource Requests & Allocations API Service
- * Maps to: ResourceController
- * Tables: aid_needs, resource_offers, ngo_resource_requests, ngo_resource_request_items, allocations
- * Status: AWAITING BACKEND IMPLEMENTATION
- */
 export const resourceService = {
   getAidNeeds: (params) => httpClient.get('/resources/aid-needs', { params }),
   createAidNeed: (payload) => httpClient.post('/resources/aid-needs', payload),
@@ -15,6 +9,7 @@ export const resourceService = {
   updateResourceOffer: (id, payload) => httpClient.put(`/resources/offers/${id}`, payload),
 
   getNgoRequests: (params) => httpClient.get('/resources/ngo-requests', { params }),
+  getNgoRequestItems: () => httpClient.get('/resources/ngo-request-items'),
   createNgoRequest: (payload) => httpClient.post('/resources/ngo-requests', payload),
   respondToNgoRequest: (id, payload) =>
     httpClient.patch(`/resources/ngo-requests/${id}/respond`, payload),
@@ -23,4 +18,5 @@ export const resourceService = {
 
   getAllocations: (params) => httpClient.get('/resources/allocations', { params }),
   confirmAllocation: (payload) => httpClient.post('/resources/allocations', payload),
+  allocateForNeed: (needId, payload) => httpClient.post(`/needs/${needId}/allocations`, payload),
 }

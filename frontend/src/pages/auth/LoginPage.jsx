@@ -115,7 +115,7 @@ export default function LoginPage() {
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition cursor-pointer"
         >
           <LogIn className="h-4 w-4" />
-          {authLoading ? 'Contacting Auth API...' : 'Sign In (Production API)'}
+          {authLoading ? 'Signing in...' : 'Sign In'}
         </button>
       </form>
 

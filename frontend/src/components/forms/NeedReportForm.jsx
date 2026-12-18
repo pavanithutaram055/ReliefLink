@@ -23,7 +23,7 @@ const RESOURCE_CATEGORIES = [
 
 export default function NeedReportForm({ onSuccess }) {
   const { user } = useAuth()
-  const { disasterEvents, affectedAreas, beneficiaries, submitNeedReport } = usePreviewData()
+  const { disasterEvents, affectedAreas, beneficiaries, submitNeedReport, refreshData } = usePreviewData()
   const { pushToast, addNotification } = useNotifications()
 
   const [values, setValues] = useState({
@@ -118,13 +118,28 @@ export default function NeedReportForm({ onSuccess }) {
         setEvidenceFile(null)
         onSuccess?.(created)
       } else {
-        await needReportService.createReport(values)
+        const { data: created } = await needReportService.createReport(values)
+        if (evidenceFile && created?.id) {
+          const fd = new FormData()
+          fd.append('file', evidenceFile)
+          if (values.latitude) fd.append('gps_latitude', String(values.latitude))
+          if (values.longitude) fd.append('gps_longitude', String(values.longitude))
+          await needReportService.uploadEvidence(created.id, fd)
+        }
+        await refreshData()
         pushToast({
-          title: 'Report Submitted',
-          message: 'Your assistance report has been saved to the backend.',
+          title: `Report ${created?.report_code || ''} Submitted`,
+          message: 'Your assistance report has been saved and queued for Field Controller verification.',
           variant: 'success',
         })
-        onSuccess?.()
+        setValues((prev) => ({
+          ...prev,
+          description: '',
+          estimated_families: '',
+          address: '',
+        }))
+        setEvidenceFile(null)
+        onSuccess?.(created)
       }
     } catch (err) {
       setApiNotice(

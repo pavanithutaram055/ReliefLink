@@ -1,127 +1,158 @@
 package com.sample.backend.controllers;
 
-import com.sample.backend.models.*;
-import com.sample.backend.repository.*;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import com.sample.backend.exception.BadRequestException;
+import com.sample.backend.security.SecurityUtils;
+import com.sample.backend.services.ResourceService;
 
 @RestController
-@RequestMapping("/api/resources")
+@RequestMapping("/api")
 public class ResourceController {
 
-    private final AidNeedRepository aidNeedRepository;
-    private final ResourceOfferRepository resourceOfferRepository;
-    private final NgoResourceRequestRepository requestRepository;
-    private final NgoResourceRequestItemRepository itemRepository;
-    private final AllocationRepository allocationRepository;
+    private final ResourceService resourceService;
+    private final SecurityUtils securityUtils;
 
-    public ResourceController(
-            AidNeedRepository aidNeedRepository,
-            ResourceOfferRepository resourceOfferRepository,
-            NgoResourceRequestRepository requestRepository,
-            NgoResourceRequestItemRepository itemRepository,
-            AllocationRepository allocationRepository) {
-
-        this.aidNeedRepository = aidNeedRepository;
-        this.resourceOfferRepository = resourceOfferRepository;
-        this.requestRepository = requestRepository;
-        this.itemRepository = itemRepository;
-        this.allocationRepository = allocationRepository;
+    public ResourceController(ResourceService resourceService, SecurityUtils securityUtils) {
+        this.resourceService = resourceService;
+        this.securityUtils = securityUtils;
     }
 
-    // Aid Needs
+    // --- Aid Needs (supports both Handbook /api/needs and Frontend /api/resources/aid-needs) ---
 
-    @GetMapping("/needs")
-    public List<AidNeed> getAidNeeds() {
-        return aidNeedRepository.findAll();
+    @GetMapping({"/needs", "/resources/aid-needs"})
+    public List<Map<String, Object>> getAidNeeds(
+            @RequestParam(required = false) String status,
+            @RequestParam(name = "affected_area_id", required = false) Long affectedAreaId) {
+        return resourceService.getAllAidNeeds(status, affectedAreaId);
     }
 
-    @PostMapping("/needs")
-    public AidNeed createAidNeed(@RequestBody AidNeed need) {
-        return aidNeedRepository.save(need);
+    @GetMapping({"/needs/{id}", "/resources/aid-needs/{id}"})
+    public ResponseEntity<Map<String, Object>> getAidNeed(@PathVariable Long id) {
+        return ResponseEntity.ok(resourceService.getAidNeedById(id));
     }
 
-    @GetMapping("/needs/{id}")
-    public ResponseEntity<AidNeed> getAidNeed(@PathVariable Long id) {
-        return aidNeedRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @PostMapping({"/needs", "/resources/aid-needs"})
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN','VOLUNTEER','USER')")
+    public ResponseEntity<Map<String, Object>> createAidNeed(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(resourceService.createAidNeed(body, securityUtils.getCurrentUser()));
     }
 
-    // NGO Resource Offers
+    // --- Resource Offers (supports both Handbook /api/offers and Frontend /api/resources/offers) ---
 
-    @GetMapping("/offers")
-    public List<ResourceOffer> getResourceOffers() {
-        return resourceOfferRepository.findAll();
+    @GetMapping({"/offers", "/resources/offers"})
+    public List<Map<String, Object>> getOffers(
+            @RequestParam(name = "ngo_id", required = false) Long ngoId) {
+        return resourceService.getAllOffers(ngoId);
     }
 
-    @PostMapping("/offers")
-    public ResourceOffer createResourceOffer(
-            @RequestBody ResourceOffer offer) {
-        return resourceOfferRepository.save(offer);
+    @PostMapping({"/offers", "/resources/offers"})
+    @PreAuthorize("hasAnyRole('NGO','ADMIN')")
+    public ResponseEntity<Map<String, Object>> createOffer(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(resourceService.createOffer(body, securityUtils.getCurrentUser()));
     }
 
-    // NGO Resource Requests
-
-    @GetMapping("/requests")
-    public List<NgoResourceRequest> getRequests() {
-        return requestRepository.findAll();
-    }
-
-    @PostMapping("/requests")
-    public NgoResourceRequest createRequest(
-            @RequestBody NgoResourceRequest request) {
-        return requestRepository.save(request);
-    }
-
-    @PutMapping("/requests/{id}/status")
-    public ResponseEntity<NgoResourceRequest> updateRequestStatus(
+    @PutMapping({"/offers/{id}", "/resources/offers/{id}"})
+    @PreAuthorize("hasAnyRole('NGO','ADMIN')")
+    public ResponseEntity<Map<String, Object>> updateOffer(
             @PathVariable Long id,
-            @RequestParam String status) {
-
-        return requestRepository.findById(id).map(request -> {
-            request.setResponseStatus(status);
-            return ResponseEntity.ok(requestRepository.save(request));
-        }).orElse(ResponseEntity.notFound().build());
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(resourceService.updateOffer(id, body, securityUtils.getCurrentUser()));
     }
 
-    @PutMapping("/requests/{id}/decision")
-    public ResponseEntity<NgoResourceRequest> updateDecision(
+    // --- NGO Resource Requests & Negotiation ---
+
+    @GetMapping("/resources/ngo-requests")
+    public List<Map<String, Object>> getNgoRequests(
+            @RequestParam(name = "ngo_id", required = false) Long ngoId) {
+        return resourceService.getAllNgoRequests(ngoId);
+    }
+
+    @GetMapping("/resources/ngo-request-items")
+    public List<Map<String, Object>> getNgoRequestItems() {
+        return resourceService.getAllNgoRequestItems();
+    }
+
+    @PostMapping("/resources/ngo-requests")
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> createNgoRequest(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(resourceService.createNgoRequest(body, securityUtils.getCurrentUser()));
+    }
+
+    @PatchMapping("/resources/ngo-requests/{id}/respond")
+    @PreAuthorize("hasAnyRole('NGO','ADMIN')")
+    public ResponseEntity<Map<String, Object>> respondToNgoRequest(
             @PathVariable Long id,
-            @RequestParam String decision) {
-
-        return requestRepository.findById(id).map(request -> {
-            request.setCoordinatorDecision(decision);
-            return ResponseEntity.ok(requestRepository.save(request));
-        }).orElse(ResponseEntity.notFound().build());
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(resourceService.respondToNgoRequest(id, body, securityUtils.getCurrentUser()));
     }
 
-    // Request Items
-
-    @GetMapping("/request-items")
-    public List<NgoResourceRequestItem> getRequestItems() {
-        return itemRepository.findAll();
+    @PatchMapping("/resources/ngo-requests/{id}/coordinator-decision")
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> coordinatorDecision(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        String decision = body.get("coordinator_decision") != null
+                ? body.get("coordinator_decision").toString()
+                : (body.get("decision") != null ? body.get("decision").toString() : null);
+        return ResponseEntity.ok(resourceService.updateCoordinatorDecision(id, decision, securityUtils.getCurrentUser()));
     }
 
-    @PostMapping("/request-items")
-    public NgoResourceRequestItem createRequestItem(
-            @RequestBody NgoResourceRequestItem item) {
-        return itemRepository.save(item);
+    @PatchMapping("/resources/ngo-requests/{id}/revise")
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> reviseNgoRequest(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        Object qObj = body.get("revised_quantity") != null ? body.get("revised_quantity") : body.get("revisedQuantity");
+        if (qObj == null) {
+            throw new BadRequestException("revised_quantity is required");
+        }
+        BigDecimal qty = new BigDecimal(qObj.toString());
+        String note = body.get("note") != null ? body.get("note").toString() : "";
+        return ResponseEntity.ok(resourceService.reviseNgoRequest(id, qty, note, securityUtils.getCurrentUser()));
     }
 
-    // Allocations
+    // --- Allocations (supports both Handbook POST /api/needs/{id}/allocations and Frontend /api/resources/allocations) ---
 
-    @GetMapping("/allocations")
-    public List<Allocation> getAllocations() {
-        return allocationRepository.findAll();
+    @GetMapping("/resources/allocations")
+    public List<Map<String, Object>> getAllAllocations(
+            @RequestParam(name = "aid_need_id", required = false) Long aidNeedId) {
+        return resourceService.getAllAllocations(aidNeedId);
     }
 
-    @PostMapping("/allocations")
-    public Allocation createAllocation(
-            @RequestBody Allocation allocation) {
-        return allocationRepository.save(allocation);
+    @GetMapping("/needs/{id}/allocations")
+    public List<Map<String, Object>> getAllocationsForNeed(@PathVariable Long id) {
+        return resourceService.getAllAllocations(id);
+    }
+
+    @PostMapping("/needs/{id}/allocations")
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> allocateForNeed(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(resourceService.allocateForNeed(id, body, securityUtils.getCurrentUser()));
+    }
+
+    @PostMapping("/resources/allocations")
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> createAllocation(@RequestBody Map<String, Object> body) {
+        Object needIdObj = body.get("aid_need_id") != null ? body.get("aid_need_id") : body.get("aidNeedId");
+        if (needIdObj == null) {
+            throw new BadRequestException("aid_need_id is required");
+        }
+        Long needId = Long.valueOf(needIdObj.toString());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(resourceService.allocateForNeed(needId, body, securityUtils.getCurrentUser()));
     }
 }

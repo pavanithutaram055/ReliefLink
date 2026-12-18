@@ -1,5 +1,14 @@
 package com.sample.backend.repository;
 
-public interface VerificationRecordRepository {
+import java.util.List;
 
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.sample.backend.models.VerificationRecord;
+
+@Repository
+public interface VerificationRecordRepository extends JpaRepository<VerificationRecord, Long> {
+
+    List<VerificationRecord> findByUserId(Long userId);
 }

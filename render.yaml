@@ -1,0 +1,46 @@
+# Render Blueprint for ReliefLink (Frontend Static Site + Backend Docker Web Service)
+# NOTE: Render does NOT offer managed MySQL. Provision a managed MySQL 8.0 database
+# (e.g., Aiven for MySQL Free Tier, TiDB Cloud Serverless, or Railway MySQL) and
+# supply SPRING_DATASOURCE_URL / USERNAME / PASSWORD in Render Environment Variables.
+# MongoDB uses MongoDB Atlas via SPRING_DATA_MONGODB_URI.
+
+services:
+  - type: web
+    name: relieflink-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: SPRING_DATA_MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRATION
+        value: "86400000"
+      - key: FRONTEND_URL
+        sync: false
+
+  - type: web
+    name: relieflink-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+      - key: VITE_USE_MOCK_DATA
+        value: "false"

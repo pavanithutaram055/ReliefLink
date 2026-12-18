@@ -3,6 +3,7 @@ package com.sample.backend.models;
 
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -21,6 +22,7 @@ public class User {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false, length = 255)
     private String password;
 
@@ -28,11 +30,11 @@ public class User {
     private String phone;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "ENUM('ADMIN','USER','VOLUNTEER','NGO','COORDINATOR')")
     private Role role;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "account_status")
+    @Column(name = "account_status", columnDefinition = "ENUM('PENDING','VERIFIED','REJECTED','BLOCKED')")
     private AccountStatus accountStatus = AccountStatus.PENDING;
 
     @Column(name = "created_at", insertable = false, updatable = false)

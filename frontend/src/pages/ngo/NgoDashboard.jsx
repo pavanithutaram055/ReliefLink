@@ -140,7 +140,7 @@ export default function NgoDashboard() {
           <ResourceFulfillmentChart
             data={chartData}
             title="Regional Aid Needs vs Fulfilled Quantities"
-            subtitle="Source: aid_needs (Preview Mode)"
+            subtitle="Source: live MySQL aid_needs"
           />
         </div>
 

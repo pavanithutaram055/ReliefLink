@@ -1,99 +1,111 @@
 package com.sample.backend.controllers;
 
-import com.sample.backend.models.DisasterEvent;
-import com.sample.backend.models.AffectedArea;
-import com.sample.backend.repository.DisasterEventRepository;
-import com.sample.backend.repository.AffectedAreaRepository;
+import java.util.List;
+import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import com.sample.backend.security.SecurityUtils;
+import com.sample.backend.services.DisasterService;
+import com.sample.backend.services.SeverityService;
 
 @RestController
-@RequestMapping("/api/disasters")
+@RequestMapping("/api")
 public class DisasterController {
 
-    private final DisasterEventRepository disasterRepository;
-    private final AffectedAreaRepository areaRepository;
+    private final DisasterService disasterService;
+    private final SeverityService severityService;
+    private final SecurityUtils securityUtils;
 
     public DisasterController(
-            DisasterEventRepository disasterRepository,
-            AffectedAreaRepository areaRepository) {
-        this.disasterRepository = disasterRepository;
-        this.areaRepository = areaRepository;
+            DisasterService disasterService,
+            SeverityService severityService,
+            SecurityUtils securityUtils) {
+        this.disasterService = disasterService;
+        this.severityService = severityService;
+        this.securityUtils = securityUtils;
     }
 
-    @GetMapping
-    public List<DisasterEvent> getAllDisasters() {
-        return disasterRepository.findAll();
+    @GetMapping("/disasters")
+    public List<Map<String, Object>> getAllDisasters() {
+        return disasterService.getAllDisasters();
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<DisasterEvent> getDisaster(
-            @PathVariable Long id) {
-        return disasterRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @GetMapping("/disasters/{id}")
+    public ResponseEntity<Map<String, Object>> getDisaster(@PathVariable Long id) {
+        return ResponseEntity.ok(disasterService.getDisasterById(id));
     }
 
-    @PostMapping
-    public DisasterEvent createDisaster(
-            @RequestBody DisasterEvent disaster) {
-        return disasterRepository.save(disaster);
+    @PostMapping("/disasters")
+    @PreAuthorize("hasAnyRole('ADMIN','COORDINATOR')")
+    public ResponseEntity<Map<String, Object>> createDisaster(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(disasterService.createDisaster(body, securityUtils.getCurrentUser()));
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<DisasterEvent> updateDisaster(
+    @PutMapping("/disasters/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','COORDINATOR')")
+    public ResponseEntity<Map<String, Object>> updateDisaster(
             @PathVariable Long id,
-            @RequestBody DisasterEvent updated) {
-
-        return disasterRepository.findById(id).map(disaster -> {
-            disaster.setDisasterName(updated.getDisasterName());
-            disaster.setDisasterType(updated.getDisasterType());
-            disaster.setStartDate(updated.getStartDate());
-            disaster.setEndDate(updated.getEndDate());
-            disaster.setStatus(updated.getStatus());
-
-            return ResponseEntity.ok(disasterRepository.save(disaster));
-        }).orElse(ResponseEntity.notFound().build());
+            @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(disasterService.updateDisaster(id, body, securityUtils.getCurrentUser()));
     }
 
-    @GetMapping("/areas")
-    public List<AffectedArea> getAllAffectedAreas() {
-        return areaRepository.findAll();
+    @GetMapping({"/disasters/affected-areas", "/disasters/areas"})
+    public List<Map<String, Object>> getAllAffectedAreas(
+            @RequestParam(name = "disaster_event_id", required = false) Long disasterEventId,
+            @RequestParam(required = false) String district) {
+        return disasterService.getAllAffectedAreas(disasterEventId, district);
     }
 
-    @GetMapping("/areas/{id}")
-    public ResponseEntity<AffectedArea> getAffectedArea(
-            @PathVariable Long id) {
-        return areaRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @GetMapping({"/disasters/affected-areas/{id}", "/disasters/areas/{id}"})
+    public ResponseEntity<Map<String, Object>> getAffectedArea(@PathVariable Long id) {
+        return ResponseEntity.ok(disasterService.getAffectedAreaById(id));
     }
 
-    @PostMapping("/areas")
-    public AffectedArea createAffectedArea(
-            @RequestBody AffectedArea area) {
-        return areaRepository.save(area);
+    @PostMapping({"/disasters/affected-areas", "/disasters/areas"})
+    @PreAuthorize("hasAnyRole('ADMIN','COORDINATOR')")
+    public ResponseEntity<Map<String, Object>> createAffectedArea(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(disasterService.createAffectedArea(body, securityUtils.getCurrentUser()));
     }
 
-    @PutMapping("/areas/{id}")
-    public ResponseEntity<AffectedArea> updateAffectedArea(
+    @GetMapping("/severity-assessments")
+    public List<Map<String, Object>> getSeverityAssessments(
+            @RequestParam(name = "affected_area_id", required = false) Long areaId) {
+        return severityService.getAllAssessments(areaId);
+    }
+
+    @PostMapping("/severity-assessments")
+    @PreAuthorize("hasAnyRole('ADMIN','COORDINATOR')")
+    public ResponseEntity<Map<String, Object>> createSeverityAssessment(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(severityService.createAssessment(body, securityUtils.getCurrentUser()));
+    }
+
+    @GetMapping("/weather/observations")
+    public List<Map<String, Object>> getWeatherObservations(@RequestParam(required = false) String district) {
+        return disasterService.getWeatherObservations(district);
+    }
+
+    @PostMapping("/weather/observations")
+    @PreAuthorize("hasAnyRole('ADMIN','COORDINATOR')")
+    public ResponseEntity<Map<String, Object>> createWeatherObservation(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(disasterService.createWeatherObservation(body, securityUtils.getCurrentUser()));
+    }
+
+    @PatchMapping("/weather/observations/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','COORDINATOR')")
+    public ResponseEntity<Map<String, Object>> saveWeatherReview(
             @PathVariable Long id,
-            @RequestBody AffectedArea updated) {
-
-        return areaRepository.findById(id).map(area -> {
-            area.setDisasterEventId(updated.getDisasterEventId());
-            area.setAreaName(updated.getAreaName());
-            area.setDistrict(updated.getDistrict());
-            area.setState(updated.getState());
-            area.setLatitude(updated.getLatitude());
-            area.setLongitude(updated.getLongitude());
-            area.setSeverityLevel(updated.getSeverityLevel());
-            area.setVerificationStatus(updated.getVerificationStatus());
-
-            return ResponseEntity.ok(areaRepository.save(area));
-        }).orElse(ResponseEntity.notFound().build());
+            @RequestBody Map<String, Object> body) {
+        String notes = body.get("review_notes") != null
+                ? body.get("review_notes").toString()
+                : (body.get("reviewNotes") != null ? body.get("reviewNotes").toString() : "");
+        return ResponseEntity.ok(disasterService.updateWeatherReview(id, notes, securityUtils.getCurrentUser()));
     }
 }

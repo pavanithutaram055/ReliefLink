@@ -69,7 +69,7 @@ const STAKEHOLDERS = [
 ]
 
 export default function LandingPage() {
-  const { needReports, affectedAreas, partnerOrganizations } = usePreviewData()
+  const { needReports, affectedAreas, partnerOrganizations, publicOverview } = usePreviewData()
   const { enterDevPreview } = useAuth()
   const navigate = useNavigate()
 
@@ -108,6 +108,16 @@ export default function LandingPage() {
 
   return (
     <div>
+      {/* MANDATORY EMERGENCY SAFETY DISCLAIMER */}
+      <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-center text-xs text-amber-950">
+        <div className="mx-auto max-w-7xl flex items-center justify-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+          <p className="font-medium">
+            ReliefLink supports coordination of community aid distribution and does not replace official emergency services. For urgent life-safety emergencies, contact the appropriate official emergency services immediately.
+          </p>
+        </div>
+      </div>
+
       {/* HERO */}
       <section className="relative overflow-hidden bg-slate-950 text-white">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.22),transparent_48%),radial-gradient(circle_at_bottom_left,rgba(14,165,233,0.16),transparent_48%)]" />
@@ -158,9 +168,9 @@ export default function LandingPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   {[
-                    { label: 'Active Need Reports', val: needReports.length || '—', icon: ClipboardCheck },
-                    { label: 'Monitored Areas', val: affectedAreas.length || '—', icon: MapPin },
-                    { label: 'Partner NGOs', val: partnerOrganizations.length || '—', icon: Building2 },
+                    { label: 'Active Need Reports', val: publicOverview?.active_need_reports_count ?? (needReports.length || '—'), icon: ClipboardCheck },
+                    { label: 'Monitored Areas', val: publicOverview?.monitored_areas_count ?? (affectedAreas.length || '—'), icon: MapPin },
+                    { label: 'Partner NGOs', val: publicOverview?.verified_partners_count ?? (partnerOrganizations.length || '—'), icon: Building2 },
                     { label: 'Role Workspaces', val: '5 Roles', icon: UserCheck },
                   ].map((item) => {
                     const Icon = item.icon

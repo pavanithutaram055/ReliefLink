@@ -1,0 +1,26 @@
+{
+  "id": "relieflink-local-env",
+  "name": "ReliefLink Local Environment",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api",
+      "enabled": true
+    },
+    {
+      "key": "adminEmail",
+      "value": "qa.admin@relieflink.test",
+      "enabled": true
+    },
+    {
+      "key": "testPassword",
+      "value": "Relief@2026",
+      "enabled": true
+    },
+    {
+      "key": "expiredToken",
+      "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbkByZWxpZWZsaW5rLmRlbW8iLCJpYXQiOjE2MDAwMDAwMDAsImV4cCI6MTYwMDAwMDAwMX0.invalidSignatureExpired",
+      "enabled": true
+    }
+  ]
+}

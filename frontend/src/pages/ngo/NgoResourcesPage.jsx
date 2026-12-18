@@ -28,17 +28,21 @@ export default function NgoResourcesPage() {
     availability_status: 'AVAILABLE',
   })
 
-  function handleAdd(e) {
+  async function handleAdd(e) {
     e.preventDefault()
     if (!form.resource_name.trim() || !form.total_quantity) return
-    addResourceOffer(form, user, myOrg?.id || 1)
-    pushToast({
-      title: 'Resource Lot Added (Preview)',
-      message: `${form.total_quantity} ${form.unit} of ${form.resource_name} published to resource_offers.`,
-      variant: 'success',
-    })
-    setForm({ resource_name: '', total_quantity: '', unit: 'Kits', expiry_date: '', availability_status: 'AVAILABLE' })
-    setOpenAdd(false)
+    try {
+      await addResourceOffer(form, user, myOrg?.id || 1)
+      pushToast({
+        title: 'Resource Lot Published',
+        message: `${form.total_quantity} ${form.unit} of ${form.resource_name} saved to resource_offers.`,
+        variant: 'success',
+      })
+      setForm({ resource_name: '', total_quantity: '', unit: 'Kits', expiry_date: '', availability_status: 'AVAILABLE' })
+      setOpenAdd(false)
+    } catch {
+      // Error toast already shown by context
+    }
   }
 
   const columns = [

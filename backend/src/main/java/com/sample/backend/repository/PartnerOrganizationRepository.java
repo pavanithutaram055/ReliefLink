@@ -1,5 +1,17 @@
 package com.sample.backend.repository;
 
-public interface PartnerOrganizationRepository {
+import java.util.List;
+import java.util.Optional;
 
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.sample.backend.models.PartnerOrganization;
+
+@Repository
+public interface PartnerOrganizationRepository extends JpaRepository<PartnerOrganization, Long> {
+
+    Optional<PartnerOrganization> findByUserId(Long userId);
+
+    List<PartnerOrganization> findByVerificationStatus(String verificationStatus);
 }

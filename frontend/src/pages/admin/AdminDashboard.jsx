@@ -142,7 +142,7 @@ export default function AdminDashboard() {
           <RequestStatusBarChart
             data={statusCounts}
             title="Assistance Requests Across Lifecycle Stages"
-            subtitle="Source: need_reports (Development Preview)"
+            subtitle="Source: live MySQL need_reports"
           />
         </div>
         <div className="lg:col-span-5">

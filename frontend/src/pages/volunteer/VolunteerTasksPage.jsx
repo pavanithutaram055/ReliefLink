@@ -91,6 +91,7 @@ export default function VolunteerTasksPage() {
     if (!proofTask || !qtyDelivered || !ackDetails.trim()) return
     submitDeliveryProof({
       taskId: proofTask.id,
+      file: proofFile,
       fileName: proofFile?.name || 'handover_proof.jpg',
       quantityDelivered: qtyDelivered,
       acknowledgementDetails: ackDetails,

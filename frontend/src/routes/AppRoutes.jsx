@@ -11,6 +11,7 @@ import LandingPage from '../pages/public/LandingPage'
 import LoginPage from '../pages/auth/LoginPage'
 import RegisterPage from '../pages/auth/RegisterPage'
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage'
+import ResetPasswordPage from '../pages/auth/ResetPasswordPage'
 import VerificationStatusPage from '../pages/auth/VerificationStatusPage'
 import UnauthorizedPage from '../pages/auth/UnauthorizedPage'
 import SessionExpiredPage from '../pages/auth/SessionExpiredPage'
@@ -77,6 +78,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verification-status" element={<VerificationStatusPage />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
         <Route path="/session-expired" element={<SessionExpiredPage />} />

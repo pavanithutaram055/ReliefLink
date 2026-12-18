@@ -1,0 +1,2323 @@
+{
+  "info": {
+    "name": "ReliefLink Complete API Test Suite",
+    "_postman_id": "relieflink-api-collection-v1",
+    "description": "End-to-end functional, security, RBAC, concurrency, and negative scenario test suite for ReliefLink Spring Boot + MySQL + MongoDB REST APIs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Health Check (MySQL + MongoDB)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('MySQL and MongoDB UP', () => { pm.expect(d.status).to.eql('UP'); pm.expect(d.mysql).to.eql('UP'); pm.expect(d.mongodb).to.eql('UP'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Login as Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin login 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Returns JWT & user', () => { pm.expect(d.accessToken).to.be.a('string'); pm.expect(d.user.role).to.eql('ADMIN'); });",
+                  "pm.environment.set('adminToken', d.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login with Invalid Password (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid login rejected 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"WrongPassword999!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register New Citizen User (201 PENDING)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Date.now();",
+                  "pm.environment.set('runTs', String(ts));",
+                  "pm.environment.set('citizenEmail', 'citizen_' + ts + '@relieflink.test');",
+                  "pm.environment.set('ngoEmail', 'ngo_' + ts + '@relieflink.test');",
+                  "pm.environment.set('coordEmail', 'coord_' + ts + '@relieflink.test');",
+                  "pm.environment.set('volEmail', 'vol_' + ts + '@relieflink.test');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Register returns 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('Starts PENDING', () => pm.expect(d.user.account_status).to.eql('PENDING'));",
+                  "pm.environment.set('citizenUserId', String(d.user.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Test Citizen\",\n  \"email\": \"{{citizenEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": \"+91 9000000001\",\n  \"role\": \"USER\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Pending Citizen Blocked (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Pending user blocked 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{citizenEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User (/auth/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Current user 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No password leaked', () => pm.expect(pm.response.json().user.password).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Forgot Password Request (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Forgot password 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Safe success flag', () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{citizenEmail}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. User Management",
+      "item": [
+        {
+          "name": "Register Coordinator Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Coordinator registered 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('coordUserId', String(pm.response.json().user.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Test Coordinator\",\n  \"email\": \"{{coordEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": \"+91 9000000002\",\n  \"role\": \"COORDINATOR\",\n  \"assigned_district\": \"Krishna\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register Volunteer Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Volunteer registered 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.environment.set('volUserId', String(d.user.id));",
+                  "pm.environment.set('volProfileId', String(d.profile.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Test Volunteer\",\n  \"email\": \"{{volEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": \"+91 9000000003\",\n  \"role\": \"VOLUNTEER\",\n  \"skills\": \"First Aid, Logistics\",\n  \"vehicle_type\": \"4x4 Pickup\",\n  \"max_capacity\": 600\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin Lists Users (No Password Exposed)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('List users 200', () => pm.response.to.have.status(200));",
+                  "const arr = pm.response.json();",
+                  "pm.test('Users have no password field', () => pm.expect(arr.every(u => u.password === undefined)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin Verifies Citizen, Coordinator, Volunteer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Citizen verified 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status is VERIFIED', () => pm.expect(pm.response.json().account_status).to.eql('VERIFIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{citizenUserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{citizenUserId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account_status\": \"VERIFIED\",\n  \"remarks\": \"Verified in automated test\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin Verifies Coordinator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Coordinator verified 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{coordUserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{coordUserId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account_status\": \"VERIFIED\",\n  \"remarks\": \"Coordinator approved\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin Verifies Volunteer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Volunteer verified 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{volUserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{volUserId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account_status\": \"VERIFIED\",\n  \"remarks\": \"Volunteer approved\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Verified Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Citizen login 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('citizenToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{citizenEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Verified Coordinator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Coordinator login 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('coordToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Verified Volunteer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Volunteer login 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('volToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{volEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Partner Registration",
+      "item": [
+        {
+          "name": "Register NGO Account (Creates PENDING Partner)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('NGO registered 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.environment.set('ngoUserId', String(d.user.id));",
+                  "pm.environment.set('partnerId', String(d.profile.id));",
+                  "pm.test('Partner starts PENDING', () => pm.expect(d.profile.verification_status).to.eql('PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Test Relief NGO\",\n  \"email\": \"{{ngoEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": \"+91 9000000004\",\n  \"role\": \"NGO\",\n  \"organization_name\": \"Test Aid Partners\",\n  \"registration_number\": \"NGO-TEST-{{runTs}}\",\n  \"address\": \"Vijayawada Relief Depot\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin Enables NGO Account (While Partner Still PENDING Test)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('POST /api/partners returns 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Status forced PENDING', () => pm.expect(pm.response.json().verification_status).to.eql('PENDING'));",
+                  "pm.environment.set('unverifiedPartnerId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "partners"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{citizenUserId}}\",\n  \"organization_name\": \"Unverified Partner Test Org\",\n  \"registration_number\": \"NGO-UNVER-{{runTs}}\",\n  \"address\": \"Guntur Hub\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Unverified Partner Cannot Publish Offer (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unverified partner offer rejected 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ngo_id\": \"{{unverifiedPartnerId}}\",\n  \"resource_name\": \"Blocked Offer\",\n  \"total_quantity\": 50,\n  \"unit\": \"Kits\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Partner Verification",
+      "item": [
+        {
+          "name": "Admin Verifies Partner Organization",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Partner verified 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status is VERIFIED', () => pm.expect(pm.response.json().verification_status).to.eql('VERIFIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/partners/{{partnerId}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "partners",
+                "{{partnerId}}",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verification_status\": \"VERIFIED\",\n  \"remarks\": \"Registration certificate verified\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Verified NGO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Verified NGO login 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('ngoToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ngoEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Needs",
+      "item": [
+        {
+          "name": "Citizen Submits Community Need Report (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Need report created 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('reportId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/need-reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "need-reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"disaster_event_id\": 1,\n  \"affected_area_id\": 1,\n  \"description\": \"Urgent drinking water and dry rations needed near East Embankment\",\n  \"estimated_families\": 35,\n  \"address\": \"Ward 4 School Shelter, Krishna\",\n  \"latitude\": 16.5062,\n  \"longitude\": 80.648\n}"
+            }
+          }
+        },
+        {
+          "name": "Coordinator Verifies Community Need Report (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Verification recorded 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Decision VERIFIED', () => pm.expect(pm.response.json().decision).to.eql('VERIFIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/need-reports/{{reportId}}/verifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "need-reports",
+                "{{reportId}}",
+                "verifications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"VERIFIED\",\n  \"remarks\": \"Verified on site by Field Controller\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Coordinator Creates Aid Need (POST /api/needs)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Aid need created 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('Status OPEN, fulfilled 0', () => { pm.expect(d.status).to.eql('OPEN'); pm.expect(Number(d.fulfilled_quantity)).to.eql(0); });",
+                  "pm.environment.set('aidNeedId', String(d.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"affected_area_id\": 1,\n  \"resource_name\": \"Clean Drinking Water Packs\",\n  \"required_quantity\": 100,\n  \"unit\": \"Liters\",\n  \"priority\": \"CRITICAL\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Aid Needs (GET /api/needs)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GET /api/needs 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Resource Offers",
+      "item": [
+        {
+          "name": "Verified NGO Publishes Offer #1 (POST /api/offers)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Offer #1 created 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('offer1Id', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ngoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resource_name\": \"Clean Drinking Water Packs\",\n  \"total_quantity\": 60,\n  \"unit\": \"Liters\",\n  \"expiry_date\": \"2027-06-30\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verified NGO Publishes Offer #2 (For Multi-Offer Allocation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Offer #2 created 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('offer2Id', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ngoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resource_name\": \"Clean Drinking Water Packs (Batch B)\",\n  \"total_quantity\": 60,\n  \"unit\": \"Liters\",\n  \"expiry_date\": \"2027-07-31\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Resource Management",
+      "item": [
+        {
+          "name": "Coordinator Submits 6-Factor Severity Assessment (100-pt Scale)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Severity assessment 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('Score 78 -> CRITICAL', () => { pm.expect(d.total_score).to.eql(78); pm.expect(d.severity_level).to.eql('CRITICAL'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/severity-assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "severity-assessments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"affected_area_id\": 1,\n  \"life_threat_score\": 20,\n  \"food_water_score\": 18,\n  \"families_score\": 12,\n  \"medical_shelter_score\": 10,\n  \"accessibility_score\": 10,\n  \"time_sensitivity_score\": 8\n}"
+            }
+          }
+        },
+        {
+          "name": "Get IMD Weather Observations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Weather observations 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/weather/observations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "weather",
+                "observations"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Allocation",
+      "item": [
+        {
+          "name": "Partial Allocation from Offer #1 (60/100) — Must NOT Mark FULFILLED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Partial allocation 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('Need is PARTIALLY_ALLOCATED, NOT FULFILLED', () => { pm.expect(d.aid_need.status).to.eql('PARTIALLY_ALLOCATED'); pm.expect(Number(d.aid_need.fulfilled_quantity)).to.eql(0); });",
+                  "pm.test('Offer remaining is 0', () => pm.expect(Number(d.remaining_offer_quantity)).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs/{{aidNeedId}}/allocations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs",
+                "{{aidNeedId}}",
+                "allocations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resource_offer_id\": \"{{offer1Id}}\",\n  \"quantity\": 60\n}"
+            }
+          }
+        },
+        {
+          "name": "Over-Allocation from Depleted Offer #1 Rejected (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Over-allocation blocked 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs/{{aidNeedId}}/allocations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs",
+                "{{aidNeedId}}",
+                "allocations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resource_offer_id\": \"{{offer1Id}}\",\n  \"quantity\": 10\n}"
+            }
+          }
+        },
+        {
+          "name": "Second Allocation from Offer #2 (40/100) — Multi-Offer Allocation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Multi-offer allocation 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('Need is ALLOCATED (still NOT FULFILLED before delivery)', () => { pm.expect(d.aid_need.status).to.eql('ALLOCATED'); pm.expect(Number(d.aid_need.fulfilled_quantity)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs/{{aidNeedId}}/allocations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs",
+                "{{aidNeedId}}",
+                "allocations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resource_offer_id\": \"{{offer2Id}}\",\n  \"quantity\": 40\n}"
+            }
+          }
+        },
+        {
+          "name": "Allocation Exceeding Remaining Need Rejected (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Over-allocating need blocked 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs/{{aidNeedId}}/allocations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs",
+                "{{aidNeedId}}",
+                "allocations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resource_offer_id\": \"{{offer2Id}}\",\n  \"quantity\": 5\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Dispatch",
+      "item": [
+        {
+          "name": "Coordinator Creates Dispatch (POST /api/dispatches)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dispatch created 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.environment.set('dispatchId', String(d.id));",
+                  "pm.test('Starts OFFERED', () => pm.expect(d.task_status).to.eql('OFFERED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dispatches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dispatches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"affected_area_id\": 1,\n  \"volunteer_id\": \"{{volProfileId}}\",\n  \"pickup_location\": \"Test Aid Partners Warehouse\",\n  \"destination\": \"Ward 4 School Shelter, Krishna\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid Transition OFFERED -> DELIVERED Rejected (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid status transition rejected 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dispatches/{{dispatchId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dispatches",
+                "{{dispatchId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Volunteer Accepts Dispatch (OFFERED -> ACCEPTED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Accepted 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status ACCEPTED', () => pm.expect(pm.response.json().task_status).to.eql('ACCEPTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dispatches/{{dispatchId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dispatches",
+                "{{dispatchId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACCEPTED\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Volunteer Updates Pickup Status (ACCEPTED -> PICKED_UP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Picked up 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status PICKED_UP', () => pm.expect(pm.response.json().task_status).to.eql('PICKED_UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dispatches/{{dispatchId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dispatches",
+                "{{dispatchId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PICKED_UP\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Volunteer Updates Transit Status (PICKED_UP -> IN_TRANSIT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('In transit 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dispatches/{{dispatchId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dispatches",
+                "{{dispatchId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Delivery",
+      "item": [
+        {
+          "name": "Volunteer Confirms Delivery (POST /api/dispatches/{id}/confirm-delivery)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Delivery confirmed 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.environment.set('proofId', String(d.id));",
+                  "pm.test('Task status DELIVERED', () => pm.expect(d.task_status).to.eql('DELIVERED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dispatches/{{dispatchId}}/confirm-delivery",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dispatches",
+                "{{dispatchId}}",
+                "confirm-delivery"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity_delivered\": 100,\n  \"acknowledgement_details\": \"Signed handover by Ward 4 Camp Officer Ramesh\",\n  \"aid_need_id\": \"{{aidNeedId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Duplicate Delivery Confirmation Blocked (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Duplicate confirmation blocked 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{volToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dispatches/{{dispatchId}}/confirm-delivery",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dispatches",
+                "{{dispatchId}}",
+                "confirm-delivery"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity_delivered\": 100,\n  \"acknowledgement_details\": \"Duplicate confirmation attempt\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Coordinator Verifies Delivery Proof -> Marks Need FULFILLED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Proof verified 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Proof status VERIFIED', () => pm.expect(pm.response.json().verification_status).to.eql('VERIFIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/deliveries/proofs/{{proofId}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "deliveries",
+                "proofs",
+                "{{proofId}}",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verification_status\": \"VERIFIED\",\n  \"aid_need_id\": \"{{aidNeedId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify Aid Need Now FULFILLED After Verified Delivery",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Need retrieved 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Need status is now FULFILLED', () => { pm.expect(d.status).to.eql('FULFILLED'); pm.expect(Number(d.fulfilled_quantity)).to.eql(100); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs/{{aidNeedId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs",
+                "{{aidNeedId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Notifications",
+      "item": [
+        {
+          "name": "Get Notifications for Coordinator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Notifications 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mark All Notifications Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Read-all 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "read-all"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Reports",
+      "item": [
+        {
+          "name": "Get Fulfilment Report (GET /api/reports/fulfilment)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Fulfilment report 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Contains all required real metrics', () => { ['total_submitted_needs','approved_needs','verified_needs','open_needs','partially_fulfilled_needs','fulfilled_needs','available_resources','allocated_resources','pending_deliveries','completed_deliveries'].forEach(k => pm.expect(d).to.have.property(k)); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/fulfilment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "fulfilment"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Public Overview (No Auth, Zero PII)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Public overview 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has affected_areas', () => pm.expect(pm.response.json().affected_areas).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/public/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "public",
+                "overview"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Admin",
+      "item": [
+        {
+          "name": "Admin Reads Immutable Audit Logs (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Audit events 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Non-empty audit trail', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/audit-events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-events"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin Broadcasts Announcement (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Announcement 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/announcements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "announcements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"System Operational Check\",\n  \"message\": \"All relief hubs synced and active.\",\n  \"target_roles\": [\n    \"ALL\"\n  ],\n  \"priority\": \"INFO\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Negative & Security Scenarios",
+      "item": [
+        {
+          "name": "Unauthorized Request Without Token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unauthenticated blocked 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/needs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Invalid JWT Token Rejected (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid JWT blocked 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid.jwt.token.here"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Expired JWT Token Rejected (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expired JWT blocked 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{expiredToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Citizen Forbidden from Admin Audit Logs (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Role check enforced 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/audit-events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-events"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Citizen Forbidden from Allocating Resources (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Citizen cannot allocate 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs/{{aidNeedId}}/allocations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs",
+                "{{aidNeedId}}",
+                "allocations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resource_offer_id\": \"{{offer2Id}}\",\n  \"quantity\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Missing Required Fields on Need Creation (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Missing fields 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/needs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "needs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"affected_area_id\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid Negative Quantity on Offer (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Negative quantity 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ngoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resource_name\": \"Water\",\n  \"total_quantity\": -10,\n  \"unit\": \"Liters\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Beneficiary PII Redacted for Citizen Role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Beneficiaries 200', () => pm.response.to.have.status(200));",
+                  "const arr = pm.response.json();",
+                  "pm.test('Contact number redacted for non-admin/coordinator', () => pm.expect(arr.every(b => b.contact_number === null)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/beneficiaries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "beneficiaries"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Logout Revokes Citizen JWT Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Revoked JWT Token Rejected After Logout (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Revoked token rejected 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{citizenToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

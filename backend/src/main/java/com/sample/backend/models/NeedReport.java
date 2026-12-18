@@ -30,8 +30,10 @@ public class NeedReport {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "estimated_families")
     private Integer estimatedFamilies;
 
+    @Column(length = 255)
     private String address;
 
     @Column(precision = 10, scale = 7)
@@ -40,7 +42,7 @@ public class NeedReport {
     @Column(precision = 10, scale = 7)
     private BigDecimal longitude;
 
-    @Column(name = "report_status")
+    @Column(name = "report_status", length = 30)
     private String reportStatus = "PENDING";
 
     @Column(name = "reported_at", insertable = false, updatable = false)

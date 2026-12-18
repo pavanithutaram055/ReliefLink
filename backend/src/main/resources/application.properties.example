@@ -1,0 +1,20 @@
+# Copy this file to application-local.properties (gitignored) or set environment variables.
+# NEVER commit real passwords, MongoDB credentials, or JWT secrets.
+
+spring.application.name=ReliefLink
+server.port=8080
+
+# MySQL
+spring.datasource.url=jdbc:mysql://localhost:3306/relieflink?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+spring.datasource.username=root
+spring.datasource.password=YOUR_MYSQL_PASSWORD
+
+# MongoDB Atlas or local MongoDB (Spring Boot 4 property: spring.mongodb.uri)
+spring.mongodb.uri=mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/relieflink?retryWrites=true&w=majority
+
+# JWT (min 32 characters or Base64-encoded 256-bit key)
+relieflink.jwt.secret=REPLACE_WITH_SECURE_256_BIT_SECRET
+relieflink.jwt.expiration=86400000
+
+# Frontend origin for CORS
+relieflink.cors.allowed-origins=http://localhost:5173

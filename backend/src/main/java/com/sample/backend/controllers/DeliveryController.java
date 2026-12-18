@@ -1,144 +1,171 @@
 package com.sample.backend.controllers;
 
-import com.sample.backend.models.*;
-import com.sample.backend.repository.*;
-
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.sample.backend.exception.BadRequestException;
+import com.sample.backend.security.SecurityUtils;
+import com.sample.backend.services.DeliveryService;
 
 @RestController
-@RequestMapping("/api/delivery")
+@RequestMapping("/api")
 public class DeliveryController {
 
-    private final DeliveryPlanRepository planRepository;
-    private final DispatchTaskRepository taskRepository;
-    private final DispatchAssignmentRepository assignmentRepository;
-    private final DeliveryProofRepository proofRepository;
-    private final BeneficiaryDistributionRepository distributionRepository;
+    private final DeliveryService deliveryService;
+    private final SecurityUtils securityUtils;
 
-    public DeliveryController(
-            DeliveryPlanRepository planRepository,
-            DispatchTaskRepository taskRepository,
-            DispatchAssignmentRepository assignmentRepository,
-            DeliveryProofRepository proofRepository,
-            BeneficiaryDistributionRepository distributionRepository) {
-
-        this.planRepository = planRepository;
-        this.taskRepository = taskRepository;
-        this.assignmentRepository = assignmentRepository;
-        this.proofRepository = proofRepository;
-        this.distributionRepository = distributionRepository;
+    public DeliveryController(DeliveryService deliveryService, SecurityUtils securityUtils) {
+        this.deliveryService = deliveryService;
+        this.securityUtils = securityUtils;
     }
 
-    // Delivery Plans
+    // --- Delivery Plans ---
 
-    @GetMapping("/plans")
-    public List<DeliveryPlan> getPlans() {
-        return planRepository.findAll();
+    @GetMapping("/deliveries/plans")
+    public List<Map<String, Object>> getPlans() {
+        return deliveryService.getAllPlans();
     }
 
-    @PostMapping("/plans")
-    public DeliveryPlan createPlan(@RequestBody DeliveryPlan plan) {
-        return planRepository.save(plan);
+    @PostMapping("/deliveries/plans")
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> createPlan(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(deliveryService.createPlan(body, securityUtils.getCurrentUser()));
     }
 
-    // Dispatch Tasks
+    // --- Dispatch Tasks (supports Handbook /api/dispatches and Frontend /api/deliveries/tasks) ---
 
-    @GetMapping("/tasks")
-    public List<DispatchTask> getTasks() {
-        return taskRepository.findAll();
+    @GetMapping({"/dispatches", "/deliveries/tasks"})
+    public List<Map<String, Object>> getTasks(
+            @RequestParam(name = "volunteer_id", required = false) Long volunteerId,
+            @RequestParam(required = false) String status) {
+        return deliveryService.getAllTasks(volunteerId, status);
     }
 
-    @GetMapping("/tasks/{id}")
-    public ResponseEntity<DispatchTask> getTask(@PathVariable Long id) {
-        return taskRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @GetMapping({"/dispatches/{id}", "/deliveries/tasks/{id}"})
+    public ResponseEntity<Map<String, Object>> getTask(@PathVariable Long id) {
+        return ResponseEntity.ok(deliveryService.getTaskById(id));
     }
 
-    @PostMapping("/tasks")
-    public DispatchTask createTask(@RequestBody DispatchTask task) {
-        return taskRepository.save(task);
+    @PostMapping({"/dispatches", "/deliveries/tasks"})
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> createDispatch(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(deliveryService.createDispatch(body, securityUtils.getCurrentUser()));
     }
 
-    @PutMapping("/tasks/{id}/status")
-    public ResponseEntity<DispatchTask> updateTaskStatus(
+    @PostMapping({"/dispatches/{taskId}/assign", "/deliveries/tasks/{taskId}/assign"})
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> assignVolunteer(
+            @PathVariable Long taskId,
+            @RequestBody Map<String, Object> body) {
+        Object vid = body.get("volunteer_id") != null ? body.get("volunteer_id") : body.get("volunteerId");
+        if (vid == null) {
+            throw new BadRequestException("volunteer_id is required");
+        }
+        return ResponseEntity.ok(
+                deliveryService.assignVolunteer(taskId, Long.valueOf(vid.toString()), securityUtils.getCurrentUser()));
+    }
+
+    @PatchMapping({"/dispatches/{id}/status", "/deliveries/tasks/{id}/status"})
+    @PreAuthorize("hasAnyRole('VOLUNTEER','COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> updateStatus(
             @PathVariable Long id,
-            @RequestParam String status) {
-
-        return taskRepository.findById(id).map(task -> {
-            task.setTaskStatus(status);
-            return ResponseEntity.ok(taskRepository.save(task));
-        }).orElse(ResponseEntity.notFound().build());
+            @RequestBody Map<String, Object> body) {
+        String status = body.get("status") != null
+                ? body.get("status").toString()
+                : (body.get("task_status") != null ? body.get("task_status").toString() : null);
+        String reason = body.get("decline_reason") != null
+                ? body.get("decline_reason").toString()
+                : (body.get("reason") != null ? body.get("reason").toString() : null);
+        return ResponseEntity.ok(
+                deliveryService.updateDispatchStatus(id, status, reason, securityUtils.getCurrentUser()));
     }
 
-    // Volunteer Assignments
+    // --- Volunteer Assignments ---
 
-    @GetMapping("/assignments")
-    public List<DispatchAssignment> getAssignments() {
-        return assignmentRepository.findAll();
+    @GetMapping("/deliveries/assignments")
+    public List<Map<String, Object>> getAssignments() {
+        return deliveryService.getAllAssignments();
     }
 
-    @PostMapping("/assignments")
-    public DispatchAssignment createAssignment(
-            @RequestBody DispatchAssignment assignment) {
-        return assignmentRepository.save(assignment);
+    @PatchMapping("/deliveries/assignments/{assignmentId}")
+    @PreAuthorize("hasAnyRole('VOLUNTEER','ADMIN')")
+    public ResponseEntity<Map<String, Object>> respondToAssignment(
+            @PathVariable Long assignmentId,
+            @RequestBody Map<String, Object> body) {
+        String status = body.get("assignment_status") != null
+                ? body.get("assignment_status").toString()
+                : (body.get("status") != null ? body.get("status").toString() : null);
+        String reason = body.get("decline_reason") != null
+                ? body.get("decline_reason").toString()
+                : (body.get("declineReason") != null ? body.get("declineReason").toString() : null);
+        return ResponseEntity.ok(
+                deliveryService.respondToAssignment(assignmentId, status, reason, securityUtils.getCurrentUser()));
     }
 
-    @PutMapping("/assignments/{id}/status")
-    public ResponseEntity<DispatchAssignment> updateAssignment(
+    // --- Delivery Proofs & Delivery Confirmation ---
+
+    @GetMapping("/deliveries/proofs")
+    public List<Map<String, Object>> getProofs() {
+        return deliveryService.getAllProofs();
+    }
+
+    @PostMapping(value = {"/dispatches/{id}/confirm-delivery", "/deliveries/tasks/{id}/proofs"},
+            consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAnyRole('VOLUNTEER','COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> confirmDeliveryJson(
             @PathVariable Long id,
-            @RequestParam String status,
-            @RequestParam(required = false) String reason) {
+            @RequestBody Map<String, Object> body) {
+        Object qObj = body.get("quantity_delivered") != null
+                ? body.get("quantity_delivered")
+                : (body.get("quantityDelivered") != null ? body.get("quantityDelivered") : body.get("quantity"));
+        BigDecimal qty = qObj != null ? new BigDecimal(qObj.toString()) : null;
+        String ack = body.get("acknowledgement_details") != null
+                ? body.get("acknowledgement_details").toString()
+                : (body.get("acknowledgementDetails") != null ? body.get("acknowledgementDetails").toString() : null);
+        String imgPath = body.get("image_path") != null ? body.get("image_path").toString() : null;
+        Object needObj = body.get("aid_need_id") != null ? body.get("aid_need_id") : body.get("aidNeedId");
+        Long aidNeedId = needObj != null ? Long.valueOf(needObj.toString()) : null;
 
-        return assignmentRepository.findById(id).map(assignment -> {
-            assignment.setAssignmentStatus(status);
-            assignment.setDeclineReason(reason);
-
-            return ResponseEntity.ok(
-                    assignmentRepository.save(assignment));
-        }).orElse(ResponseEntity.notFound().build());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(deliveryService.confirmDelivery(id, qty, ack, null, imgPath, aidNeedId, securityUtils.getCurrentUser()));
     }
 
-    // Delivery Proofs
-
-    @GetMapping("/proofs")
-    public List<DeliveryProof> getProofs() {
-        return proofRepository.findAll();
-    }
-
-    @PostMapping("/proofs")
-    public DeliveryProof submitProof(
-            @RequestBody DeliveryProof proof) {
-        return proofRepository.save(proof);
-    }
-
-    @PutMapping("/proofs/{id}/verify")
-    public ResponseEntity<DeliveryProof> verifyProof(
+    @PostMapping(value = {"/dispatches/{id}/confirm-delivery", "/deliveries/tasks/{id}/proofs"},
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('VOLUNTEER','COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> confirmDeliveryMultipart(
             @PathVariable Long id,
-            @RequestParam String status,
-            @RequestParam Long verifiedBy) {
-
-        return proofRepository.findById(id).map(proof -> {
-            proof.setVerificationStatus(status);
-            proof.setVerifiedBy(verifiedBy);
-
-            return ResponseEntity.ok(proofRepository.save(proof));
-        }).orElse(ResponseEntity.notFound().build());
+            @RequestParam(name = "quantity_delivered") BigDecimal qty,
+            @RequestParam(name = "acknowledgement_details") String ack,
+            @RequestParam(name = "image", required = false) MultipartFile image,
+            @RequestParam(name = "file", required = false) MultipartFile file,
+            @RequestParam(name = "aid_need_id", required = false) Long aidNeedId) {
+        MultipartFile upload = image != null ? image : file;
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(deliveryService.confirmDelivery(id, qty, ack, upload, null, aidNeedId, securityUtils.getCurrentUser()));
     }
 
-    // Beneficiary Distributions
-
-    @GetMapping("/distributions")
-    public List<BeneficiaryDistribution> getDistributions() {
-        return distributionRepository.findAll();
-    }
-
-    @PostMapping("/distributions")
-    public BeneficiaryDistribution createDistribution(
-            @RequestBody BeneficiaryDistribution distribution) {
-        return distributionRepository.save(distribution);
+    @PatchMapping("/deliveries/proofs/{proofId}/verify")
+    @PreAuthorize("hasAnyRole('COORDINATOR','ADMIN')")
+    public ResponseEntity<Map<String, Object>> verifyProof(
+            @PathVariable Long proofId,
+            @RequestBody Map<String, Object> body) {
+        String status = body.get("verification_status") != null
+                ? body.get("verification_status").toString()
+                : (body.get("status") != null ? body.get("status").toString() : null);
+        Object needObj = body.get("aid_need_id") != null ? body.get("aid_need_id") : body.get("aidNeedId");
+        Long aidNeedId = needObj != null ? Long.valueOf(needObj.toString()) : null;
+        return ResponseEntity.ok(
+                deliveryService.verifyDeliveryProof(proofId, status, aidNeedId, securityUtils.getCurrentUser()));
     }
 }

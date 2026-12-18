@@ -131,7 +131,7 @@ export default function CoordinatorDashboard() {
             <div className="flex items-center gap-2.5">
               <CloudRain className="h-4.5 w-4.5 text-amber-700 shrink-0" />
               <span>
-                <strong>IMD RED Warning Active ({district} Preview)</strong> — Extremely heavy rainfall &amp; storm surge advisory.
+                <strong>IMD RED Warning Active ({district})</strong> — Extremely heavy rainfall &amp; storm surge advisory.
               </span>
             </div>
             <span className="font-bold underline shrink-0">IMD Console →</span>
@@ -182,7 +182,7 @@ export default function CoordinatorDashboard() {
         </div>
         <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">Active IMD Warnings (Preview)</h3>
+            <h3 className="text-sm font-bold text-slate-900">Active IMD Warnings</h3>
             <Link to="/coordinator/weather" className="text-xs font-semibold text-emerald-700 hover:underline">
               Full IMD View →
             </Link>

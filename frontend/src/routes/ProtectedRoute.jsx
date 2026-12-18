@@ -1,13 +1,17 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-/**
- * UX-LEVEL PROTECTED ROUTE GUARD ONLY.
- * Real authorization and token validation MUST be enforced by Spring Security on the backend.
- */
 export default function ProtectedRoute({ allowedRoles, children }) {
-  const { isAuthenticated, user, sessionExpired } = useAuth()
+  const { isAuthenticated, user, sessionExpired, authInitialized } = useAuth()
   const location = useLocation()
+
+  if (!authInitialized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Verifying session...
+      </div>
+    )
+  }
 
   if (sessionExpired) {
     return <Navigate to="/session-expired" replace />

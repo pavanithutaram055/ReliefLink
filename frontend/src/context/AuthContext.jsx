@@ -25,25 +25,59 @@ export function AuthProvider({ children }) {
       return null
     }
   })
-
+  const [profile, setProfile] = useState(null)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [authLoading, setAuthLoading] = useState(false)
+  const [authInitialized, setAuthInitialized] = useState(() => {
+    if (IS_DEV_MOCK_MODE) return true
+    return !sessionStorage.getItem('relieflink_access_token')
+  })
+
+  // Restore live JWT session via GET /api/auth/me on reload
+  useEffect(() => {
+    if (IS_DEV_MOCK_MODE) return
+    const token = sessionStorage.getItem('relieflink_access_token')
+    if (!token) {
+      setAuthInitialized(true)
+      return
+    }
+    let active = true
+    authService
+      .getCurrentUser()
+      .then(({ data }) => {
+        if (!active) return
+        if (data?.user) {
+          setUser({ ...data.user, _authMode: 'LIVE_API' })
+          setProfile(data.profile || null)
+        }
+      })
+      .catch(() => {
+        if (!active) return
+        sessionStorage.removeItem('relieflink_access_token')
+        setUser(null)
+        setProfile(null)
+      })
+      .finally(() => {
+        if (active) setAuthInitialized(true)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     const handleExpired = () => {
       sessionStorage.removeItem('relieflink_access_token')
       sessionStorage.removeItem(STORAGE_KEY)
       setUser(null)
+      setProfile(null)
       setSessionExpired(true)
     }
     window.addEventListener('relieflink:session-expired', handleExpired)
     return () => window.removeEventListener('relieflink:session-expired', handleExpired)
   }, [])
 
-  /**
-   * Production login — calls future Spring Security POST /api/auth/login.
-   * Never fakes credential verification.
-   */
   async function loginWithApi(credentials) {
     setAuthLoading(true)
     setSessionExpired(false)
@@ -53,23 +87,18 @@ export function AuthProvider({ children }) {
         sessionStorage.setItem('relieflink_access_token', data.accessToken)
       }
       setUser({ ...data.user, _authMode: 'LIVE_API' })
-      return { ok: true, user: data.user }
+      setProfile(data.profile || null)
+      return { ok: true, user: data.user, profile: data.profile || null }
     } catch (err) {
       return {
         ok: false,
-        error:
-          err?.friendlyMessage ||
-          'Authentication backend (POST /api/auth/login) is not yet implemented.',
-        isBackendPending: Boolean(err?.isBackendPending),
+        error: err?.friendlyMessage || 'Authentication failed. Please check your credentials.',
       }
     } finally {
       setAuthLoading(false)
     }
   }
 
-  /**
-   * Production registration — calls future Spring Boot POST /api/auth/register.
-   */
   async function registerWithApi(payload) {
     setAuthLoading(true)
     try {
@@ -78,20 +107,13 @@ export function AuthProvider({ children }) {
     } catch (err) {
       return {
         ok: false,
-        error:
-          err?.friendlyMessage ||
-          'Registration endpoint (POST /api/auth/register) is awaiting backend implementation.',
-        isBackendPending: Boolean(err?.isBackendPending),
+        error: err?.friendlyMessage || 'Registration failed. Please verify your inputs.',
       }
     } finally {
       setAuthLoading(false)
     }
   }
 
-  /**
-   * DEVELOPMENT PREVIEW ONLY — switches active stakeholder workspace without credentials.
-   * Disabled completely when VITE_USE_MOCK_DATA=false.
-   */
   function enterDevPreview(role, overrideUser = null) {
     if (!IS_DEV_MOCK_MODE) return null
     setSessionExpired(false)
@@ -119,16 +141,17 @@ export function AuthProvider({ children }) {
   }
 
   async function logout() {
-    if (!IS_DEV_MOCK_MODE) {
+    if (!IS_DEV_MOCK_MODE && sessionStorage.getItem('relieflink_access_token')) {
       try {
         await authService.logout()
       } catch {
-        // Ignore network errors while backend logout is pending
+        // Proceed with client session cleanup even if token already expired
       }
     }
     sessionStorage.removeItem('relieflink_access_token')
     sessionStorage.removeItem(STORAGE_KEY)
     setUser(null)
+    setProfile(null)
     setSessionExpired(false)
   }
 
@@ -140,11 +163,13 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        profile,
         isAuthenticated: Boolean(user),
         isDevPreview: IS_DEV_MOCK_MODE && user?._authMode === 'DEV_PREVIEW_ONLY',
         isMockModeEnabled: IS_DEV_MOCK_MODE,
         sessionExpired,
         authLoading,
+        authInitialized,
         loginWithApi,
         registerWithApi,
         enterDevPreview,

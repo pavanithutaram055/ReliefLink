@@ -49,11 +49,14 @@ export default function ForgotPasswordPage() {
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2 text-xs text-emerald-900">
           <div className="flex items-center gap-2 font-bold">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            Reset Request Preview Logged
+            Reset Request Submitted
           </div>
           <p>
-            In production, Spring Boot will dispatch a time-limited token to <strong>{email}</strong>.
+            If an account exists for <strong>{email}</strong>, a time-limited password reset token has been generated.
           </p>
+          <Link to="/reset-password" className="inline-block font-bold text-emerald-700 underline pt-1">
+            Proceed to Enter Reset Token →
+          </Link>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
