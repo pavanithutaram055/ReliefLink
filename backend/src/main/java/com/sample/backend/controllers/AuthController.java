@@ -1,3 +1,4 @@
+
 package com.sample.backend.controllers;
 
 import org.springframework.http.HttpStatus;
@@ -7,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import com.sample.backend.dto.LoginRequest;
 import com.sample.backend.dto.RegisterRequest;
 import com.sample.backend.dto.AuthResponse;
-import com.sample.backend.service.AuthService;
+import com.sample.backend.services.AuthService;
 
 import jakarta.validation.Valid;
 
